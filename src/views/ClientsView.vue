@@ -80,7 +80,7 @@ onMounted(store.fetchAll)
 </script>
 
 <template>
-  <PageHeader title="Clients" subtitle="Who gets invoiced. Rates cascade to projects and tasks.">
+  <PageHeader title="Clients" subtitle="Who gets invoiced. The default rate cascades to projects.">
     <template #actions>
       <button class="btn-primary" @click="openCreate">New client</button>
     </template>

@@ -25,18 +25,8 @@ export interface Project {
   id: string
   client_id: string
   name: string
-  hourly_rate: number | null
-  archived_at: string | null
-  created_at: string
-  updated_at: string
-}
-
-export interface Task {
-  id: string
-  project_id: string
-  name: string
   billing_type: BillingType
-  rate_override: number | null
+  hourly_rate: number | null
   flat_amount: number | null
   archived_at: string | null
   created_at: string
@@ -45,7 +35,7 @@ export interface Task {
 
 export interface TimeEntry {
   id: string
-  task_id: string
+  project_id: string
   date: string
   started_at: string | null
   stopped_at: string | null
@@ -100,9 +90,19 @@ export type ClientInput = Partial<
 export type ProjectInput = Partial<
   Omit<Project, 'id' | 'created_at' | 'updated_at'>
 > & { client_id: string; name: string }
-export type TaskInput = Partial<
-  Omit<Task, 'id' | 'created_at' | 'updated_at'>
-> & { project_id: string; name: string }
 export type SettingsInput = Partial<
   Omit<Settings, 'id' | 'created_at' | 'updated_at'>
 >
+
+// Joined shapes used by time-tracking views (Phase 2+).
+export type ProjectWithClient = Project & { client: Client }
+
+export interface EnrichedTimeEntry extends TimeEntry {
+  project: ProjectWithClient
+  invoice?: Pick<Invoice, 'id' | 'invoice_number' | 'status'> | null
+}
+
+/** Unique project key for week-grid rows. */
+export function comboKey(projectId: string): string {
+  return projectId
+}

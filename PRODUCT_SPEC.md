@@ -1,6 +1,6 @@
 # Time Tracker — Product Spec (v2)
 
-A self-hosted time tracking + invoicing app for CMYK/RGB LLC (solo design/dev freelancer). Replaces Harvest free plan. Core loop: start/stop timers against client → project → task, add notes, review day/week totals with dollar amounts, and generate invoices (auto-drafted on a per-client schedule, emailed via Resend) with a built-in tax set-aside calculation.
+A self-hosted time tracking + invoicing app for CMYK/RGB LLC (solo design/dev freelancer). Replaces Harvest free plan. Core loop: start/stop timers against client → project, add notes, review day/week totals with dollar amounts, and generate invoices (auto-drafted on a per-client schedule, emailed via Resend) with a built-in tax set-aside calculation.
 
 ---
 
@@ -23,27 +23,26 @@ A self-hosted time tracking + invoicing app for CMYK/RGB LLC (solo design/dev fr
 
 ```
 Client
- └── Project (per-client)
-      └── Task ("buckets" like Design, Development, Project Management, Site Visit)
-           └── Time Entry (a timer session or manual entry, with optional notes)
+ └── Project (per-client; hourly or flat-fee billing)
+      └── Time Entry (a timer session or manual entry, with optional notes)
 ```
 
 - **Clients** — who gets invoiced. Contact info, email (Resend recipient), default hourly rate, invoice schedule.
-- **Projects** — belong to exactly one client. Can override the client's default rate.
-- **Tasks** — work buckets within a project. Can override the project rate, and can be flat-fee instead of hourly.
-- **Time Entries** — the atomic unit. Created by a live timer or manual entry. Date, duration, optional start/stop timestamps, optional notes ("bleed adjustments").
+- **Projects** — belong to exactly one client. Can override the client's default hourly rate, or be configured as flat-fee instead of hourly.
+- **Time Entries** — the atomic unit. Created by a live timer or manual entry. Linked directly to a project. Date, duration, optional start/stop timestamps, optional notes (free text — e.g. "Design", "Site visit", bleed adjustments).
 
 ### Rate resolution (cascade)
 
-1. Task `rate_override` if set
-2. else Project `hourly_rate` if set
-3. else Client `default_rate`
+For **hourly** projects:
 
-### Billing types (task-level)
+1. Project `hourly_rate` if set
+2. else Client `default_rate`
+
+### Billing types (project-level)
 
 - `hourly` — amount = exact minutes × resolved rate / 60
 - `flat_per_entry` — fixed `flat_amount` per logged entry, regardless of duration
-  - Example: "Site Visit" task = $15 flat per trip (drive/mileage/gas). Duration may still be recorded for reference but never affects the amount.
+  - Example: a "Site Visit" project = $15 flat per trip (drive/mileage/gas). Duration may still be recorded for reference but never affects the amount.
 
 ---
 
@@ -52,8 +51,8 @@ Client
 ### Timers
 
 - One running timer at a time (starting a new one stops the current one).
-- Start by picking Project → Task (recent/favorite combos surfaced first).
-- Stop, resume, and edit (adjust duration, change task, add/edit notes).
+- Start by picking Client → Project (recent combos surfaced first).
+- Stop, resume, and edit (adjust duration, change project, add/edit notes).
 - Running timer visible globally in app chrome + browser tab title.
 
 ### Manual entries
@@ -63,8 +62,8 @@ Client
 
 ### Views
 
-- **Day view** — entries for a selected day: duration, notes, $ amount, Start button to resume that project/task. Day total in hours and $.
-- **Week view (Mon–Sun)** — grid: rows = project/task combos, columns = days, inline-editable cells. Row totals, day totals, week total in hours and $.
+- **Day view** — entries for a selected day: duration, notes, $ amount, Start button to resume that project. Day total in hours and $.
+- **Week view (Mon–Sun)** — grid: rows = projects, columns = days, inline-editable cells. Row totals, day totals, week total in hours and $.
 - Calendar view: **out of scope** for MVP.
 - Invoiced entries are locked and visually distinct (warn before editing; editing requires unlinking from a draft invoice — impossible once sent).
 
@@ -90,8 +89,8 @@ Client
 ### Manual generation
 
 - Pick client (optionally narrow to project) + date range (week / month / custom).
-- Pulls all uninvoiced entries in range, grouped project → task:
-  - Line items: task, exact hours (or trip count for flat-fee), rate, amount
+- Pulls all uninvoiced entries in range, grouped by project:
+  - Line items: project, exact hours (or trip count for flat-fee), rate, amount
   - Detail appendix: each entry's date, duration, and **notes**
 - Statuses: `draft → sent → paid`. Entries link to their invoice on inclusion.
 
@@ -119,14 +118,14 @@ clients
   invoice_schedule (none|weekly|monthly), notes, archived_at
 
 projects
-  id, client_id, name, hourly_rate (nullable → inherit), archived_at
-
-tasks
-  id, project_id, name, billing_type (hourly|flat_per_entry),
-  rate_override (nullable → inherit), flat_amount (nullable), archived_at
+  id, client_id, name,
+  billing_type (hourly|flat_per_entry),
+  hourly_rate (nullable → inherit client rate),
+  flat_amount (nullable; required when billing_type = flat_per_entry),
+  archived_at
 
 time_entries
-  id, task_id, date, started_at (nullable), stopped_at (nullable),
+  id, project_id, date, started_at (nullable), stopped_at (nullable),
   duration_minutes, notes, is_running, snapshot_rate, snapshot_amount,
   invoice_id (nullable), created_at, updated_at
 
@@ -164,7 +163,7 @@ All tables live in Supabase Postgres with RLS scoped to the single authenticated
 ## 7. Build Phases
 
 **Phase 1 — Foundations**
-Supabase project + schema + RLS + auth. Clients/Projects/Tasks CRUD with rate cascade. Settings. Seed real data: THE UNIVERSE CONSPIRES (weekly), MACH (monthly), current rates and tasks.
+Supabase project + schema + RLS + auth. Clients/Projects CRUD with rate cascade. Settings. Seed real data: THE UNIVERSE CONSPIRES (weekly), MACH (monthly), current rates and projects.
 
 **Phase 2 — Time tracking**
 Timers (one-running-at-a-time), manual entries, notes, Day view, Week view (Mon–Sun grid), $ amounts everywhere.

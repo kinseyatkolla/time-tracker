@@ -5,7 +5,7 @@
 begin;
 
 -- Reset (children first to respect FKs). Does not touch auth.users.
-truncate table public.time_entries, public.invoices, public.tasks,
+truncate table public.time_entries, public.invoices,
                public.projects, public.clients restart identity cascade;
 
 -- ---------------------------------------------------------------------------
@@ -34,21 +34,16 @@ on conflict (id) do update set
 
 -- ---------------------------------------------------------------------------
 -- Client: THE UNIVERSE CONSPIRES (weekly, $25/hr default)
+-- Projects inherit the client rate unless overridden. Task-level detail now
+-- lives in time_entries.notes, so we seed a single hourly project.
 -- ---------------------------------------------------------------------------
 with uc_client as (
   insert into public.clients (name, default_rate, invoice_schedule)
   values ('THE UNIVERSE CONSPIRES', 25, 'weekly')
   returning id
-),
-uc_project as (
-  insert into public.projects (client_id, name)
-  select id, 'THE UNIVERSE CONSPIRES' from uc_client
-  returning id
 )
-insert into public.tasks (project_id, name, billing_type)
-select id, t.name, 'hourly'
-from uc_project,
-     (values ('Design'), ('Programming'), ('Project Management')) as t(name);
+insert into public.projects (client_id, name, billing_type)
+select id, 'THE UNIVERSE CONSPIRES', 'hourly' from uc_client;
 
 -- ---------------------------------------------------------------------------
 -- Client: MACH (monthly, $125/hr default)
@@ -57,15 +52,8 @@ with mach_client as (
   insert into public.clients (name, default_rate, invoice_schedule)
   values ('MACH', 125, 'monthly')
   returning id
-),
-mach_project as (
-  insert into public.projects (client_id, name)
-  select id, 'MACH 2026' from mach_client
-  returning id
 )
-insert into public.tasks (project_id, name, billing_type)
-select id, t.name, 'hourly'
-from mach_project,
-     (values ('Programming'), ('Project Management')) as t(name);
+insert into public.projects (client_id, name, billing_type)
+select id, 'MACH 2026', 'hourly' from mach_client;
 
 commit;

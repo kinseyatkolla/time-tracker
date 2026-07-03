@@ -52,7 +52,7 @@ export const useProjectsStore = defineStore('projects', () => {
     return projects.value.find((p) => p.id === id)
   }
 
-  /** Fetch a single project directly (used when landing on the tasks route). */
+  /** Fetch a single project directly (used to preselect an entry's project). */
   async function fetchOne(id: string): Promise<Project | null> {
     const { data, error: err } = await supabase
       .from('projects')

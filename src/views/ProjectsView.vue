@@ -5,8 +5,8 @@ import PageHeader from '../components/PageHeader.vue'
 import ModalDialog from '../components/ModalDialog.vue'
 import { useClientsStore } from '../stores/clients'
 import { useProjectsStore } from '../stores/projects'
-import { resolveRate, describeResolvedRate } from '../utils/rates'
-import type { Project } from '../types/database'
+import { resolveRate, resolveProjectRate, describeResolvedRate, describeProjectRate } from '../utils/rates'
+import type { BillingType, Project } from '../types/database'
 
 const route = useRoute()
 const clientsStore = useClientsStore()
@@ -21,9 +21,11 @@ const visibleProjects = computed(() =>
 )
 
 function projectRateLabel(p: Project): string {
-  return describeResolvedRate(
-    resolveRate({
+  return describeProjectRate(
+    resolveProjectRate({
+      billingType: p.billing_type,
       projectHourlyRate: p.hourly_rate,
+      projectFlatAmount: p.flat_amount,
       clientDefaultRate: client.value?.default_rate ?? null,
     }),
   )
@@ -33,12 +35,19 @@ const modalOpen = ref(false)
 const editingId = ref<string | null>(null)
 const saving = ref(false)
 const formError = ref<string | null>(null)
-const form = reactive({ name: '', hourly_rate: '' as string })
+const form = reactive({
+  name: '',
+  billing_type: 'hourly' as BillingType,
+  hourly_rate: '' as string,
+  flat_amount: '' as string,
+})
 
 function openCreate() {
   editingId.value = null
   form.name = ''
+  form.billing_type = 'hourly'
   form.hourly_rate = ''
+  form.flat_amount = ''
   formError.value = null
   modalOpen.value = true
 }
@@ -46,7 +55,9 @@ function openCreate() {
 function openEdit(p: Project) {
   editingId.value = p.id
   form.name = p.name
+  form.billing_type = p.billing_type
   form.hourly_rate = p.hourly_rate === null ? '' : String(p.hourly_rate)
+  form.flat_amount = p.flat_amount === null ? '' : String(p.flat_amount)
   formError.value = null
   modalOpen.value = true
 }
@@ -55,10 +66,17 @@ async function save() {
   saving.value = true
   formError.value = null
   try {
+    const isFlat = form.billing_type === 'flat_per_entry'
+    if (isFlat && form.flat_amount === '') {
+      formError.value = 'Flat-fee projects need a flat amount.'
+      return
+    }
     const payload = {
       client_id: clientId.value,
       name: form.name.trim(),
-      hourly_rate: form.hourly_rate === '' ? null : Number(form.hourly_rate),
+      billing_type: form.billing_type,
+      hourly_rate: isFlat || form.hourly_rate === '' ? null : Number(form.hourly_rate),
+      flat_amount: isFlat ? Number(form.flat_amount) : null,
     }
     if (editingId.value) await store.update(editingId.value, clientId.value, payload)
     else await store.create(payload)
@@ -128,9 +146,6 @@ watch(clientId, load)
         <div class="mt-0.5 text-sm text-neutral-500">{{ projectRateLabel(p) }}</div>
       </div>
       <div class="flex shrink-0 items-center gap-2">
-        <RouterLink class="btn-secondary" :to="{ name: 'tasks', params: { projectId: p.id } }">
-          Tasks
-        </RouterLink>
         <button class="btn-ghost" @click="openEdit(p)">Edit</button>
         <button class="btn-ghost" @click="toggleArchive(p)">
           {{ p.archived_at ? 'Unarchive' : 'Archive' }}
@@ -150,11 +165,25 @@ watch(clientId, load)
         <input v-model="form.name" class="input" required />
       </div>
       <div>
+        <label class="label">Billing</label>
+        <select v-model="form.billing_type" class="input">
+          <option value="hourly">Hourly</option>
+          <option value="flat_per_entry">Flat fee per entry</option>
+        </select>
+      </div>
+      <div v-if="form.billing_type === 'hourly'">
         <label class="label">Hourly rate override ($/hr)</label>
         <input v-model="form.hourly_rate" type="number" min="0" step="0.01" class="input" placeholder="Leave blank to inherit client rate" />
         <p class="mt-1 text-xs text-neutral-500">
           Blank inherits from client:
           {{ describeResolvedRate(resolveRate({ clientDefaultRate: client?.default_rate ?? null })) }}
+        </p>
+      </div>
+      <div v-else>
+        <label class="label">Flat amount ($ per entry)</label>
+        <input v-model="form.flat_amount" type="number" min="0" step="0.01" class="input" placeholder="e.g. 15.00" required />
+        <p class="mt-1 text-xs text-neutral-500">
+          Each entry on this project bills this fixed amount, regardless of duration.
         </p>
       </div>
 

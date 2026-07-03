@@ -4,18 +4,23 @@ A single-user time tracking + invoicing app for CMYK/RGB LLC. See
 [`PRODUCT_SPEC.md`](./PRODUCT_SPEC.md) for the full product spec — it is the
 source of truth.
 
-This repo currently implements **Phase 1 — Foundations**:
+This repo currently implements **Phase 1 — Foundations** and **Phase 2 — Time tracking**:
 
+**Phase 1**
 - Vue 3 + TypeScript + Vite (SPA), Pinia, Vue Router, Tailwind CSS,
   `@supabase/supabase-js`.
 - Supabase Postgres schema (spec §5) with RLS, foreign keys, and CHECK enums.
 - Email/password auth (single account, login page only — no signup UI).
-- CRUD for **Clients → Projects → Tasks**, plus a **Settings** page.
-- A shared, unit-tested **rate cascade** utility (task → project → client).
+- CRUD for **Clients → Projects**, plus a **Settings** page.
+- A shared, unit-tested **rate cascade** utility (project → client).
 
-Timers, time entries, day/week views, and invoicing are **Phases 2–4** and are
-intentionally not built yet. The `time_entries` and `invoices` tables exist
-(empty) so later phases are pure app work.
+**Phase 2**
+- One-at-a-time timers with global chrome + browser tab title.
+- Manual time entries with notes; rate snapshotting on create/edit.
+- **Day view** and **Week view** (Mon–Sun grid) with inline editing.
+- Duration parser, Denver-date utilities, and week aggregation (unit-tested).
+
+Invoicing and automation are **Phases 3–4** (not built yet).
 
 ---
 
@@ -72,7 +77,7 @@ Link the CLI to your project and push:
 ```bash
 supabase link --project-ref your-project-ref
 supabase db push                        # applies migrations/
-psql "$SUPABASE_DB_URL" -f supabase/seed.sql   # loads seed data
+supabase db query --linked -f supabase/seed.sql   # loads seed data
 ```
 
 Or, without the CLI: open the Supabase dashboard → **SQL Editor**, paste and
@@ -99,8 +104,8 @@ npm run dev
 ```
 
 Open the printed URL, sign in with your account, and you should see both
-seeded clients (**THE UNIVERSE CONSPIRES**, **MACH**) with their projects and
-tasks.
+seeded clients (**THE UNIVERSE CONSPIRES**, **MACH**) with their projects.
+Task-level detail is captured per entry in the notes field.
 
 ---
 
@@ -125,15 +130,22 @@ src/
   types/database.ts      TypeScript mirror of the DB schema (single source)
   utils/
     money.ts             Cent-safe money helpers (no float drift)
-    rates.ts             Rate cascade utility (task → project → client)
-    rates.test.ts        Unit tests for the cascade (all fallback levels)
-  stores/                Pinia stores: auth, clients, projects, tasks, settings
-  layouts/AppLayout.vue  Sidebar shell
-  views/                 Login, Clients, Projects, Tasks, Settings
+    rates.ts             Rate cascade utility (project → client)
+    duration.ts          Duration parser + h:mm formatting
+    datetime.ts          America/Denver dates, week boundaries, elapsed minutes
+    snapshots.ts         Entry snapshot_rate / snapshot_amount computation
+    week.ts              Week grid row/cell aggregation
+    entries.ts           Effective minutes/amount (incl. live running timer)
+  stores/                Pinia stores: auth, clients, projects, settings, timeEntries
+  composables/           useDocumentTitle (running timer in tab title)
+  layouts/AppLayout.vue  Sidebar shell + global running-timer widget
+  views/                 Login, Timesheet (day/week), Clients, Projects, Settings
   components/            ModalDialog, PageHeader, BrandMark
 supabase/
-  migrations/0001_init.sql   Schema, RLS, FKs, CHECK enums, triggers
-  seed.sql                   Settings + seeded clients/projects/tasks
+  migrations/0001_init.sql          Schema, RLS, FKs, CHECK enums, triggers
+  migrations/0002_one_running_timer.sql  Enforce a single running timer
+  migrations/0003_remove_tasks.sql       Drop tasks; billing moves onto projects
+  seed.sql                   Settings + seeded clients/projects
   config.toml                Local CLI config (signups off, seed path)
 ```
 
@@ -152,13 +164,12 @@ supabase/
 
 ## Rate cascade
 
-Resolution order for an hourly task:
+Resolution order for an hourly project:
 
-1. Task `rate_override`
-2. else Project `hourly_rate`
-3. else Client `default_rate`
+1. Project `hourly_rate`
+2. else Client `default_rate`
 
-`flat_per_entry` tasks bill a fixed `flat_amount` per entry and skip the
+`flat_per_entry` projects bill a fixed `flat_amount` per entry and skip the
 cascade entirely. The UI shows the resolved rate with its source, e.g.
 `$125.00/hr (inherited from client)`. Unit tests in `src/utils/rates.test.ts`
-cover all three fallback levels plus the flat-fee case.
+cover both fallback levels plus the flat-fee case.

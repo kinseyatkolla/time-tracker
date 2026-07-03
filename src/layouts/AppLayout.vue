@@ -1,21 +1,33 @@
 <script setup lang="ts">
+import { onMounted, onUnmounted } from 'vue'
 import { RouterView, RouterLink, useRouter } from 'vue-router'
 import BrandMark from '../components/BrandMark.vue'
+import RunningTimerWidget from '../components/RunningTimerWidget.vue'
 import { useAuthStore } from '../stores/auth'
+import { useTimeEntriesStore } from '../stores/timeEntries'
+import { useDocumentTitle } from '../composables/useDocumentTitle'
 
 const auth = useAuthStore()
+const entriesStore = useTimeEntriesStore()
 const router = useRouter()
 
+useDocumentTitle()
+
+onMounted(() => {
+  void entriesStore.init()
+})
+
+onUnmounted(() => {
+  entriesStore.teardown()
+})
+
 const nav = [
-  { name: 'clients', label: 'Clients', enabled: true },
-  { name: 'settings', label: 'Settings', enabled: true },
+  { name: 'timesheet-day', label: 'Timesheet' },
+  { name: 'clients', label: 'Clients' },
+  { name: 'settings', label: 'Settings' },
 ]
 
-// Placeholders for future phases (spec §7).
-const future = [
-  { label: 'Timesheet', hint: 'Phase 2' },
-  { label: 'Invoices', hint: 'Phase 3' },
-]
+const future = [{ label: 'Invoices', hint: 'Phase 3' }]
 
 async function handleSignOut() {
   await auth.signOut()
@@ -41,7 +53,13 @@ async function handleSignOut() {
           :key="item.name"
           :to="{ name: item.name }"
           class="block rounded-md px-3 py-2 text-sm font-medium text-neutral-700 hover:bg-neutral-100"
-          active-class="bg-neutral-900 text-white hover:bg-neutral-900"
+          :class="
+            item.name === 'timesheet-day' && $route.path.startsWith('/timesheet')
+              ? 'bg-neutral-900 text-white hover:bg-neutral-900'
+              : $route.name === item.name
+                ? 'bg-neutral-900 text-white hover:bg-neutral-900'
+                : ''
+          "
         >
           {{ item.label }}
         </RouterLink>
@@ -67,10 +85,13 @@ async function handleSignOut() {
       </div>
     </aside>
 
-    <main class="flex-1 overflow-y-auto">
-      <div class="mx-auto max-w-5xl px-8 py-8">
-        <RouterView />
-      </div>
-    </main>
+    <div class="flex flex-1 flex-col overflow-hidden">
+      <RunningTimerWidget />
+      <main class="flex-1 overflow-y-auto">
+        <div class="mx-auto max-w-7xl px-8 py-8">
+          <RouterView />
+        </div>
+      </main>
+    </div>
   </div>
 </template>

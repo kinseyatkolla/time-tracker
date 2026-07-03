@@ -12,7 +12,24 @@ const routes = [
     path: '/',
     component: () => import('../layouts/AppLayout.vue'),
     children: [
-      { path: '', redirect: { name: 'clients' } },
+      { path: '', redirect: { name: 'timesheet-day' } },
+      {
+        path: 'timesheet',
+        component: () => import('../views/TimesheetLayout.vue'),
+        children: [
+          { path: '', redirect: { name: 'timesheet-day' } },
+          {
+            path: 'day',
+            name: 'timesheet-day',
+            component: () => import('../views/TimesheetDayView.vue'),
+          },
+          {
+            path: 'week',
+            name: 'timesheet-week',
+            component: () => import('../views/TimesheetWeekView.vue'),
+          },
+        ],
+      },
       {
         path: 'clients',
         name: 'clients',
@@ -24,18 +41,13 @@ const routes = [
         component: () => import('../views/ProjectsView.vue'),
       },
       {
-        path: 'projects/:projectId/tasks',
-        name: 'tasks',
-        component: () => import('../views/TasksView.vue'),
-      },
-      {
         path: 'settings',
         name: 'settings',
         component: () => import('../views/SettingsView.vue'),
       },
     ],
   },
-  { path: '/:pathMatch(.*)*', redirect: { name: 'clients' } },
+  { path: '/:pathMatch(.*)*', redirect: { name: 'timesheet-day' } },
 ]
 
 export const router = createRouter({
@@ -52,7 +64,7 @@ router.beforeEach(async (to) => {
     return { name: 'login', query: { redirect: to.fullPath } }
   }
   if (to.name === 'login' && isAuthed) {
-    return { name: 'clients' }
+    return { name: 'timesheet-day' }
   }
   return true
 })

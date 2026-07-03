@@ -1,0 +1,18 @@
+# Minimal Supabase CLI config for local development.
+# `supabase db reset` applies migrations in supabase/migrations/ then runs
+# the seed file(s) listed below.
+project_id = "time-tracker"
+
+[db]
+port = 54322
+major_version = 15
+
+[db.seed]
+enabled = true
+sql_paths = ["./seed.sql"]
+
+[auth]
+enable_signup = false
+
+[auth.email]
+enable_confirmations = false
